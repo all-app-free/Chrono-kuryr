@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Chrono-kurýr</title>
+    <style>
+        body { margin: 0; background: #111; color: #0ff; font-family: monospace; overflow: hidden; display: flex; flex-direction: column; align-items: center; }
+        canvas { border: 2px solid #0ff; background: #000; cursor: crosshair; margin-top: 20px; }
+        .ui { margin-top: 10px; text-align: center; }
+        .msg { color: #f0f; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="ui">
+        <h1>CHRONO-KURÝR</h1>
+        <p>Čas běží, jen když se hýbeš (WASD). Seber růžový balíček!</p>
+        <div id="status" class="msg">NAJDI BALÍČEK</div>
+    </div>
+    <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+
+        let player = { x: 50, y: 200, size: 20, speed: 4 };
+        let package = { x: 520, y: 200, size: 15 };
+        let bullets = [];
+        let keys = {};
+        let isMoving = false;
+
+        // Vytvoření statických nepřátel, kteří střílejí
+        let enemies = [
+            { x: 300, y: 50 },
+            { x: 300, y: 350 },
+            { x: 450, y: 200 }
+        ];
+
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+        function spawnBullet(enemy) {
+            let dx = player.x - enemy.x;
+            let dy = player.y - enemy.y;
+            let angle = Math.atan2(dy, dx);
+            bullets.push({
+                x: enemy.x,
+                y: enemy.y,
+                vx: Math.cos(angle) * 5,
+                vy: Math.sin(angle) * 5
+            });
+        }
+
+        function update() {
+            isMoving = keys['w'] || keys['s'] || keys['a'] || keys['d'];
+
+            if (isMoving) {
+                // Pohyb hráče
+                if (keys['w'] && player.y > 0) player.y -= player.speed;
+                if (keys['s'] && player.y < canvas.height - player.size) player.y += player.speed;
+                if (keys['a'] && player.x > 0) player.x -= player.speed;
+                if (keys['d'] && player.x < canvas.width - player.size) player.x += player.speed;
+
+                // Pohyb kulek (jen když se hráč hýbe)
+                bullets.forEach((b, index) => {
+                    b.x += b.vx;
+                    b.y += b.vy;
+
+                    // Kolize kulky s hráčem
+                    if (b.x > player.x && b.x < player.x + player.size &&
+                        b.y > player.y && b.y < player.y + player.size) {
+                        resetGame("BYL JSI ZASAŽEN! ZKUS TO ZNOVU.");
+                    }
+
+                    // Odstranění kulek mimo plátno
+                    if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                        bullets.splice(index, 1);
+                    }
+                });
+
+                // Šance na výstřel nepřítele při pohybu
+                enemies.forEach(en => {
+                    if (Math.random() < 0.02) spawnBullet(en);
+                });
+            }
+
+            // Kolize s balíčkem
+            if (player.x < package.x + package.size && player.x + player.size > package.x &&
+                player.y < package.y + package.size && player.y + player.size > package.y) {
+                resetGame("BALÍČEK DORUČEN! JSI ELITNÍ KURÝR.");
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Hráč (Neonově modrá)
+            ctx.fillStyle = "#0ff";
+            ctx.shadowBlur = isMoving ? 15 : 5;
+            ctx.shadowColor = "#0ff";
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+
+            // Nepřátelé (Červená)
+            ctx.fillStyle = "#f00";
+            ctx.shadowColor = "#f00";
+            enemies.forEach(en => ctx.fillRect(en.x - 5, en.y - 5, 10, 10));
+
+            // Kulky (Žlutá)
+            ctx.fillStyle = "#ff0";
+            ctx.shadowColor = "#ff0";
+            bullets.forEach(b => ctx.beginPath() || ctx.arc(b.x, b.y, 3, 0, Math.PI*2) || ctx.fill());
+
+            // Balíček (Růžová)
+            ctx.fillStyle = "#f0f";
+            ctx.shadowColor = "#f0f";
+            ctx.fillRect(package.x, package.y, package.size, package.size);
+            
+            ctx.shadowBlur = 0;
+            requestAnimationFrame(() => {
+                update();
+                draw();
+            });
+        }
+
+        function resetGame(msg) {
+            statusText.innerText = msg;
+            player = { x: 50, y: 200, size: 20, speed: 4 };
+            bullets = [];
+        }
+
+        draw();
+    </script>
+</body>
+</html>
+
